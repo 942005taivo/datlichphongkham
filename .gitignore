@@ -1,0 +1,14 @@
+*.iml
+.gradle
+/local.properties
+/.idea/
+.DS_Store
+/build
+/server/bin/
+/captures
+.externalNativeBuild
+.cxx
+local.properties
+/server/clinic.db*
+/server/build/
+/server/test-otp/
