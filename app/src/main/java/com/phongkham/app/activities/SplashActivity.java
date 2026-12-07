@@ -12,7 +12,6 @@ import com.phongkham.app.activities.admin.AdminMainActivity;
 import com.phongkham.app.activities.doctor.DoctorMainActivity;
 import com.phongkham.app.activities.patient.PatientMainActivity;
 import com.phongkham.app.activities.staff.StaffMainActivity;
-import com.phongkham.app.database.DatabaseHelper;
 import com.phongkham.app.models.User;
 import com.phongkham.app.utils.SessionManager;
 
@@ -20,10 +19,8 @@ public class SplashActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        com.phongkham.app.network.TcpClient.initialize(this);
         setContentView(R.layout.activity_splash);
-
-        // Pre-initialize SQLite Database
-        DatabaseHelper.getInstance(this).getWritableDatabase();
 
         new Handler(Looper.getMainLooper()).postDelayed(() -> {
             SessionManager session = new SessionManager(this);
@@ -50,6 +47,14 @@ public class SplashActivity extends AppCompatActivity {
                 break;
             case User.ROLE_ADMIN:
                 intent = new Intent(this, AdminMainActivity.class);
+                break;
+            case "HR_MANAGER":
+            case "OPS_MANAGER":
+            case "FACILITY":
+                intent = new Intent(this, ClinicOperationsActivity.class);
+                break;
+            case User.ROLE_ACCOUNTANT:
+                intent = new Intent(this, com.phongkham.app.activities.staff.StaffAppointmentsActivity.class);
                 break;
             case User.ROLE_OWNER:
                 intent = new Intent(this, com.phongkham.app.activities.owner.OwnerMainActivity.class);

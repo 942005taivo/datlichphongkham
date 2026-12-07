@@ -1,20 +1,3 @@
 <resources>
     <string name="app_name">Phòng Khám Cơ Xương Khớp Lê Lợi</string>
-    <string name="app_slogan">Chuyên khoa Cơ Xương Khớp &amp; Cột Sống - Khám chữa bệnh kỹ thuật cao</string>
-    <string name="clinic_title">PHÒNG KHÁM LÊ LỢI – CƠ XƯƠNG KHỚP</string>
-    
-    <!-- Roles -->
-    <string name="role_patient">Bệnh nhân</string>
-    <string name="role_doctor">Bác sĩ</string>
-    <string name="role_staff">Lễ tân tiếp nhận</string>
-    <string name="role_admin">Quản trị viên phòng khám</string>
-
-    <!-- General -->
-    <string name="login">Đăng nhập</string>
-    <string name="register">Đăng ký tài khoản</string>
-    <string name="logout">Đăng xuất</string>
-    <string name="save">Lưu thông tin</string>
-    <string name="cancel">Hủy bỏ</string>
-    <string name="confirm">Xác nhận</string>
-    <string name="search">Tìm kiếm bác sĩ, dịch vụ...</string>
 </resources>

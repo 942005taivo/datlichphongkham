@@ -6,7 +6,7 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
     <application
-        android:allowBackup="true"
+        android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher"
@@ -27,6 +27,8 @@
         <activity android:name=".activities.AuthActivity" android:exported="false" />
         <activity android:name=".activities.ChangePasswordActivity" android:exported="false" />
         <activity android:name=".activities.NotificationActivity" android:exported="false" />
+        <activity android:name=".activities.ClinicScheduleActivity" android:exported="false" />
+        <activity android:name=".activities.ClinicOperationsActivity" android:exported="false" />
 
         <!-- 3. Patient Module (Menu 2) -->
         <activity android:name=".activities.patient.PatientMainActivity" android:exported="false" />
@@ -34,15 +36,12 @@
         <activity android:name=".activities.patient.DoctorDetailActivity" android:exported="false" />
         <activity android:name=".activities.patient.PatientAppointmentsActivity" android:exported="false" />
         <activity android:name=".activities.patient.MedicalRecordDetailActivity" android:exported="false" />
-        <activity android:name=".activities.patient.ReviewDoctorActivity" android:exported="false" />
         <activity android:name=".activities.patient.PatientProfileActivity" android:exported="false" />
 
         <!-- 4. Doctor Module (Menu 4) -->
         <activity android:name=".activities.doctor.DoctorMainActivity" android:exported="false" />
         <activity android:name=".activities.doctor.DoctorAppointmentsActivity" android:exported="false" />
-        <activity android:name=".activities.doctor.DoctorSlotToggleActivity" android:exported="false" />
         <activity android:name=".activities.doctor.DoctorExamineActivity" android:exported="false" />
-        <activity android:name=".activities.doctor.DoctorScheduleActivity" android:exported="false" />
 
         <!-- 5. Staff & Nurse Module (Menu 3) -->
         <activity android:name=".activities.staff.StaffMainActivity" android:exported="false" />
@@ -55,19 +54,10 @@
 
         <!-- 6. Owner Module (Ứng Dụng Quản Lý Chủ Phòng Khám) -->
         <activity android:name=".activities.owner.OwnerMainActivity" android:exported="false" />
-        <activity android:name=".activities.owner.OwnerDoctorIncomeActivity" android:exported="false" />
-        <activity android:name=".activities.owner.OwnerPatientFinanceActivity" android:exported="false" />
-        <activity android:name=".activities.owner.OwnerFinancialReportActivity" android:exported="false" />
-        <activity android:name=".activities.owner.OwnerStaffScheduleActivity" android:exported="false" />
 
         <!-- 7. Admin Module (Menu 5) -->
         <activity android:name=".activities.admin.AdminMainActivity" android:exported="false" />
         <activity android:name=".activities.admin.AdminManageUsersActivity" android:exported="false" />
-        <activity android:name=".activities.admin.AdminManageDoctorsActivity" android:exported="false" />
-        <activity android:name=".activities.admin.AdminManageRoomsActivity" android:exported="false" />
-        <activity android:name=".activities.admin.AdminManageShiftsActivity" android:exported="false" />
-        <activity android:name=".activities.admin.AdminConfigSlotsActivity" android:exported="false" />
-        <activity android:name=".activities.admin.AdminReportsActivity" android:exported="false" />
         <activity android:name=".activities.admin.AdminAuditLogsActivity" android:exported="false" />
 
     </application>

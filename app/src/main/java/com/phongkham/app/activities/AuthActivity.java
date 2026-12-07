@@ -18,8 +18,6 @@ import com.phongkham.app.activities.admin.AdminMainActivity;
 import com.phongkham.app.activities.doctor.DoctorMainActivity;
 import com.phongkham.app.activities.patient.PatientMainActivity;
 import com.phongkham.app.activities.staff.StaffMainActivity;
-import com.phongkham.app.database.AuditLogDao;
-import com.phongkham.app.database.UserDao;
 import com.phongkham.app.models.User;
 import com.phongkham.app.network.TcpClient;
 import com.phongkham.app.utils.SessionManager;
@@ -28,8 +26,6 @@ import org.json.JSONObject;
 
 public class AuthActivity extends AppCompatActivity {
     private boolean isLoginMode = true;
-    private UserDao userDao;
-    private AuditLogDao auditLogDao;
     private SessionManager sessionManager;
 
     private TextView tvAuthTitle, tvAuthSubtitle, tvForgotPassword, tvSwitchAuthMode;
@@ -42,10 +38,9 @@ public class AuthActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        com.phongkham.app.network.TcpClient.initialize(this);
         setContentView(R.layout.activity_auth);
 
-        userDao = new UserDao(this);
-        auditLogDao = new AuditLogDao(this);
         sessionManager = new SessionManager(this);
 
         initViews();
@@ -79,7 +74,7 @@ public class AuthActivity extends AppCompatActivity {
         btnQuickDoctor.setOnClickListener(v -> fillDemoAccount("bacsi@gmail.com", "123456"));
         btnQuickStaff.setOnClickListener(v -> fillDemoAccount("letan@gmail.com", "123456"));
         if (btnQuickNurse != null) {
-            btnQuickNurse.setOnClickListener(v -> fillDemoAccount("letan2@gmail.com", "123456"));
+            btnQuickNurse.setOnClickListener(v -> fillDemoAccount("dieuduong@phongkham.test", "123456"));
         }
         btnQuickAdmin.setOnClickListener(v -> fillDemoAccount("admin@gmail.com", "123456"));
         if (btnQuickOwner != null) {
@@ -118,7 +113,7 @@ public class AuthActivity extends AppCompatActivity {
 
     private void handleAuthSubmit() {
         String account = etAccount.getText().toString().trim();
-        String password = etPassword.getText().toString().trim();
+        String password = etPassword.getText().toString();
 
         if (account.isEmpty() || password.isEmpty()) {
             Toast.makeText(this, "Vui lòng nhập đầy đủ thông tin tài khoản và mật khẩu!", Toast.LENGTH_SHORT).show();
@@ -132,9 +127,11 @@ public class AuthActivity extends AppCompatActivity {
                 loginData.put("password", password);
             } catch (Exception ignored) {}
 
-            TcpClient.sendRequest("LOGIN", loginData, new TcpClient.ResponseCallback() {
+            btnSubmitAuth.setEnabled(false);
+            TcpClient.sendRequest("AUTH_LOGIN", loginData, new TcpClient.ResponseCallback() {
                 @Override
                 public void onSuccess(JSONObject response) {
+                    btnSubmitAuth.setEnabled(true);
                     JSONObject userObj = response.optJSONObject("user");
                     if (userObj != null) {
                         User user = new User();
@@ -145,17 +142,22 @@ public class AuthActivity extends AppCompatActivity {
                         user.setRole(userObj.optString("role"));
                         user.setLocked(userObj.optBoolean("isLocked", false));
 
+                        TcpClient.setSessionToken(response.optString("token"));
                         sessionManager.createLoginSession(user);
                         Toast.makeText(AuthActivity.this, "Đăng nhập thành công! Xin chào " + user.getFullName(), Toast.LENGTH_SHORT).show();
-                        navigateToRoleHome(user.getRole());
+                        if (userObj.optBoolean("mustChangePassword")) {
+                            startActivity(new Intent(AuthActivity.this, ChangePasswordActivity.class));
+                            finish();
+                        } else navigateToRoleHome(user.getRole());
                         return;
                     }
-                    fallbackLocalLogin(account, password);
+                    showAuthError("Không thể xác thực tài khoản trên máy chủ.");
                 }
 
                 @Override
                 public void onError(String errorMessage) {
-                    fallbackLocalLogin(account, password);
+                    btnSubmitAuth.setEnabled(true);
+                    showAuthError(errorMessage);
                 }
             });
         } else {
@@ -189,78 +191,138 @@ public class AuthActivity extends AppCompatActivity {
                 return;
             }
 
-            fallbackLocalRegister(fullName, phone, address, emergencyContact, account, password);
+            registerWithOtp(fullName, phone, address, emergencyContact, account, password);
         }
     }
 
-    private void fallbackLocalLogin(String account, String password) {
-        User user = userDao.login(account, password);
-        if (user == null) {
-            Toast.makeText(this, "Tài khoản hoặc mật khẩu không chính xác!", Toast.LENGTH_SHORT).show();
-            return;
-        }
-        if (user.isLocked()) {
-            Toast.makeText(this, "Tài khoản này đã bị khóa bởi Quản trị viên!", Toast.LENGTH_LONG).show();
-            return;
-        }
-
-        sessionManager.createLoginSession(user);
-        auditLogDao.log(user.getId(), user.getFullName(), user.getRole(), "ĐĂNG NHẬP", "Đăng nhập thành công vào hệ thống");
-        Toast.makeText(this, "Xin chào, " + user.getFullName() + "!", Toast.LENGTH_SHORT).show();
-        navigateToRoleHome(user.getRole());
+    private void showAuthError(String message) {
+        Toast.makeText(this, message, Toast.LENGTH_LONG).show();
     }
 
-    private void fallbackLocalRegister(String fullName, String phone, String address, String emergencyContact, String account, String password) {
-        User newUser = new User();
-        newUser.setFullName(fullName);
-        newUser.setPhone(phone);
-        if (account.contains("@")) {
-            newUser.setEmail(account);
-        } else {
-            newUser.setEmail(phone + "@gmail.com");
+    private void registerWithOtp(String fullName, String phone, String address, String emergencyContact,
+                                 String account, String password) {
+        JSONObject data = new JSONObject();
+        try {
+            data.put("fullName", fullName);
+            data.put("phone", phone);
+            data.put("email", account.contains("@") ? account : "");
+            data.put("address", address);
+            data.put("emergencyContactPhone", emergencyContact);
+            data.put("password", password);
+        } catch (org.json.JSONException e) {
+            showAuthError("Không thể gửi thông tin đăng ký.");
+            return;
         }
-        newUser.setAddress(address);
-        newUser.setEmergencyContactPhone(emergencyContact);
-        newUser.setPassword(password);
-        newUser.setRole(User.ROLE_PATIENT);
-
-        boolean success = userDao.register(newUser);
-        if (success) {
-            sessionManager.createLoginSession(newUser);
-            auditLogDao.log(newUser.getId(), newUser.getFullName(), newUser.getRole(), "ĐĂNG KÝ", "Đăng ký tài khoản bệnh nhân mới thành công");
-            Toast.makeText(this, "Đăng ký tài khoản thành công! Chào mừng " + newUser.getFullName(), Toast.LENGTH_SHORT).show();
-            navigateToRoleHome(User.ROLE_PATIENT);
-        } else {
-            Toast.makeText(this, "Số điện thoại hoặc Email đã tồn tại trong hệ thống!", Toast.LENGTH_SHORT).show();
-        }
+        requestOtp("AUTH_REGISTER_REQUEST", "AUTH_REGISTER", data, "phone", () -> {
+            if (!isLoginMode) toggleAuthMode();
+            etPassword.setText("");
+            showAuthError("Đã xác minh và tạo tài khoản. Vui lòng đăng nhập.");
+        });
     }
 
     private void showForgotPasswordDialog() {
-        AlertDialog.Builder builder = new AlertDialog.Builder(this);
-        builder.setTitle("Quên mật khẩu / Đặt lại mật khẩu");
-
         View view = LayoutInflater.from(this).inflate(R.layout.dialog_forgot_password, null);
-        EditText etResetAccount = view.findViewById(R.id.etResetAccount);
-        EditText etNewPass = view.findViewById(R.id.etNewPass);
-        builder.setView(view);
+        EditText account = view.findViewById(R.id.etResetAccount);
+        EditText password = view.findViewById(R.id.etNewPass);
+        new AlertDialog.Builder(this)
+                .setTitle("Đặt lại mật khẩu")
+                .setView(view)
+                .setPositiveButton("Yêu cầu OTP", (dialog, which) -> {
+                    JSONObject data = new JSONObject();
+                    try {
+                        data.put("account", account.getText().toString().trim());
+                        data.put("password", password.getText().toString());
+                    } catch (org.json.JSONException e) {
+                        showAuthError("Không thể gửi thông tin đặt lại mật khẩu.");
+                        return;
+                    }
+                    requestOtp("AUTH_RESET_REQUEST", "AUTH_RESET_PASSWORD", data, "account", () ->
+                            showAuthError("Đã đặt lại mật khẩu. Vui lòng đăng nhập."));
+                })
+                .setNegativeButton("Hủy", null)
+                .show();
+    }
 
-        builder.setPositiveButton("Cập nhật mật khẩu", (dialog, which) -> {
-            String acc = etResetAccount.getText().toString().trim();
-            String nPass = etNewPass.getText().toString().trim();
-            if (acc.isEmpty() || nPass.isEmpty()) {
-                Toast.makeText(AuthActivity.this, "Vui lòng nhập đầy đủ thông tin!", Toast.LENGTH_SHORT).show();
-                return;
+    private void requestOtp(String requestAction, String verifyAction, JSONObject data, String targetField,
+                            Runnable onVerified) {
+        String target = data.optString(targetField);
+        String password = data.optString("password");
+        if (target.isEmpty() || password.length() < 8 || password.length() > 128) {
+            showAuthError("Nhập tài khoản và mật khẩu từ 8 đến 128 ký tự.");
+            return;
+        }
+        JSONObject request = new JSONObject();
+        try {
+            request.put(targetField, target);
+        } catch (org.json.JSONException e) {
+            showAuthError("Không thể gửi yêu cầu OTP.");
+            return;
+        }
+        btnSubmitAuth.setEnabled(false);
+        TcpClient.sendRequest(requestAction, request, new TcpClient.ResponseCallback() {
+            @Override
+            public void onSuccess(JSONObject response) {
+                btnSubmitAuth.setEnabled(true);
+                JSONObject payload = response.optJSONObject("data");
+                if (payload == null) {
+                    showAuthError("Máy chủ chưa cấp mã xác minh.");
+                    return;
+                }
+                showOtpDialog(verifyAction, data, payload.optString("challengeId"), onVerified);
             }
-            boolean ok = userDao.resetPasswordByPhoneOrEmail(acc, nPass);
-            if (ok) {
-                Toast.makeText(AuthActivity.this, "Đặt lại mật khẩu thành công! Hãy đăng nhập lại.", Toast.LENGTH_SHORT).show();
-            } else {
-                Toast.makeText(AuthActivity.this, "Không tìm thấy tài khoản với Email/SĐT này!", Toast.LENGTH_SHORT).show();
+
+            @Override
+            public void onError(String message) {
+                btnSubmitAuth.setEnabled(true);
+                showAuthError(message);
             }
         });
+    }
 
-        builder.setNegativeButton("Hủy", null);
-        builder.show();
+    private void showOtpDialog(String verifyAction, JSONObject data, String challengeId, Runnable onVerified) {
+        EditText otp = new EditText(this);
+        otp.setHint("Mã OTP gồm 6 chữ số");
+        otp.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+        otp.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(6)});
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle("Xác minh OTP")
+                .setMessage("Mã xác minh kiểm thử: " + challengeId)
+                .setView(otp)
+                .setPositiveButton("Xác minh", null)
+                .setNegativeButton("Hủy", null)
+                .create();
+        dialog.setOnShowListener(ignored -> {
+            Button verify = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
+            verify.setOnClickListener(button -> {
+                String candidate = otp.getText().toString();
+                if (!candidate.matches("[0-9]{6}")) {
+                    otp.setError("Nhập đủ 6 chữ số.");
+                    return;
+                }
+                try {
+                    data.put("challengeId", challengeId);
+                    data.put("otp", candidate);
+                } catch (org.json.JSONException e) {
+                    showAuthError("Không thể gửi mã xác minh.");
+                    return;
+                }
+                verify.setEnabled(false);
+                TcpClient.sendRequest(verifyAction, data, new TcpClient.ResponseCallback() {
+                    @Override
+                    public void onSuccess(JSONObject response) {
+                        dialog.dismiss();
+                        onVerified.run();
+                    }
+
+                    @Override
+                    public void onError(String message) {
+                        verify.setEnabled(true);
+                        otp.setError(message);
+                    }
+                });
+            });
+        });
+        dialog.show();
     }
 
     private void navigateToRoleHome(String role) {
@@ -277,6 +339,14 @@ public class AuthActivity extends AppCompatActivity {
                 break;
             case User.ROLE_ADMIN:
                 intent = new Intent(this, AdminMainActivity.class);
+                break;
+            case "HR_MANAGER":
+            case "OPS_MANAGER":
+            case "FACILITY":
+                intent = new Intent(this, ClinicOperationsActivity.class);
+                break;
+            case User.ROLE_ACCOUNTANT:
+                intent = new Intent(this, com.phongkham.app.activities.staff.StaffAppointmentsActivity.class);
                 break;
             case User.ROLE_OWNER:
                 intent = new Intent(this, com.phongkham.app.activities.owner.OwnerMainActivity.class);

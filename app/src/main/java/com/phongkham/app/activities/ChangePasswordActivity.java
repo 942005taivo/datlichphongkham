@@ -9,9 +9,7 @@ import android.widget.Toast;
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.phongkham.app.R;
-import com.phongkham.app.database.AuditLogDao;
-import com.phongkham.app.database.UserDao;
-import com.phongkham.app.models.User;
+import com.phongkham.app.network.TcpClient;
 import com.phongkham.app.utils.SessionManager;
 
 public class ChangePasswordActivity extends AppCompatActivity {
@@ -20,8 +18,6 @@ public class ChangePasswordActivity extends AppCompatActivity {
     private Button btnSavePassword;
 
     private SessionManager sessionManager;
-    private UserDao userDao;
-    private AuditLogDao auditLogDao;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -29,8 +25,6 @@ public class ChangePasswordActivity extends AppCompatActivity {
         setContentView(R.layout.activity_change_password);
 
         sessionManager = new SessionManager(this);
-        userDao = new UserDao(this);
-        auditLogDao = new AuditLogDao(this);
 
         initViews();
         setupListeners();
@@ -50,17 +44,17 @@ public class ChangePasswordActivity extends AppCompatActivity {
     }
 
     private void handleChangePassword() {
-        String currentPass = etCurrentPassword.getText().toString().trim();
-        String newPass = etNewPassword.getText().toString().trim();
-        String confirmPass = etConfirmNewPassword.getText().toString().trim();
+        String currentPass = etCurrentPassword.getText().toString();
+        String newPass = etNewPassword.getText().toString();
+        String confirmPass = etConfirmNewPassword.getText().toString();
 
         if (currentPass.isEmpty() || newPass.isEmpty() || confirmPass.isEmpty()) {
             Toast.makeText(this, "Vui lòng nhập đầy đủ các trường!", Toast.LENGTH_SHORT).show();
             return;
         }
 
-        if (newPass.length() < 6) {
-            Toast.makeText(this, "Mật khẩu mới phải có tối thiểu 6 ký tự!", Toast.LENGTH_SHORT).show();
+        if (newPass.length() < 8 || newPass.length() > 128) {
+            Toast.makeText(this, "Mật khẩu mới phải có từ 8 đến 128 ký tự.", Toast.LENGTH_SHORT).show();
             return;
         }
 
@@ -69,28 +63,30 @@ public class ChangePasswordActivity extends AppCompatActivity {
             return;
         }
 
-        int userId = sessionManager.getUserId();
-        User currentUser = userDao.getUserById(userId);
-
-        if (currentUser == null) {
-            Toast.makeText(this, "Không tìm thấy thông tin người dùng!", Toast.LENGTH_SHORT).show();
+        org.json.JSONObject data = new org.json.JSONObject();
+        try {
+            data.put("currentPassword", currentPass);
+            data.put("password", newPass);
+        } catch (org.json.JSONException e) {
+            Toast.makeText(this, "Không thể gửi mật khẩu.", Toast.LENGTH_SHORT).show();
             return;
         }
+        btnSavePassword.setEnabled(false);
+        TcpClient.sendRequest("AUTH_CHANGE_PASSWORD", data, new TcpClient.ResponseCallback() {
+            @Override
+            public void onSuccess(org.json.JSONObject response) {
+                sessionManager.logout();
+                Toast.makeText(ChangePasswordActivity.this, "Đã đổi mật khẩu. Vui lòng đăng nhập lại.", Toast.LENGTH_LONG).show();
+                android.content.Intent intent = new android.content.Intent(ChangePasswordActivity.this, AuthActivity.class);
+                intent.setFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK | android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK);
+                startActivity(intent);
+            }
 
-        if (!currentPass.equals(currentUser.getPassword())) {
-            Toast.makeText(this, "Mật khẩu hiện tại không chính xác!", Toast.LENGTH_SHORT).show();
-            return;
-        }
-
-        currentUser.setPassword(newPass);
-        boolean success = userDao.updateProfile(currentUser);
-        if (success) {
-            auditLogDao.log(userId, currentUser.getFullName(), currentUser.getRole(),
-                    "ĐỔI MẬT KHẨU", "Người dùng tự đổi mật khẩu thành công");
-            Toast.makeText(this, "Đổi mật khẩu thành công!", Toast.LENGTH_LONG).show();
-            finish();
-        } else {
-            Toast.makeText(this, "Đổi mật khẩu thất bại. Vui lòng thử lại sau!", Toast.LENGTH_SHORT).show();
-        }
+            @Override
+            public void onError(String message) {
+                btnSavePassword.setEnabled(true);
+                Toast.makeText(ChangePasswordActivity.this, message, Toast.LENGTH_LONG).show();
+            }
+        });
     }
 }

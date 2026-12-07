@@ -17,9 +17,8 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.phongkham.app.R;
 import com.phongkham.app.adapters.NotificationAdapter;
-import com.phongkham.app.database.NotificationDao;
+import com.phongkham.app.network.TcpClient;
 import com.phongkham.app.models.NotificationItem;
-import com.phongkham.app.utils.SessionManager;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -30,8 +29,6 @@ public class NotificationActivity extends AppCompatActivity {
     private Button btnFilterAll, btnFilterUnread, btnFilterRead;
     private RecyclerView rvNotifications;
 
-    private NotificationDao notificationDao;
-    private SessionManager sessionManager;
     private List<NotificationItem> allList = new ArrayList<>();
     private List<NotificationItem> displayList = new ArrayList<>();
     private NotificationAdapter adapter;
@@ -42,8 +39,6 @@ public class NotificationActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_notification);
 
-        notificationDao = new NotificationDao(this);
-        sessionManager = new SessionManager(this);
 
         initViews();
         setupListeners();
@@ -84,9 +79,7 @@ public class NotificationActivity extends AppCompatActivity {
         });
 
         tvMarkAllRead.setOnClickListener(v -> {
-            notificationDao.markAllAsRead(sessionManager.getUserId());
-            Toast.makeText(this, "Đã đánh dấu tất cả là đã đọc", Toast.LENGTH_SHORT).show();
-            loadNotifications();
+            markRead(0);
         });
     }
 
@@ -107,9 +100,37 @@ public class NotificationActivity extends AppCompatActivity {
     }
 
     private void loadNotifications() {
-        int userId = sessionManager.getUserId();
-        allList = notificationDao.getNotificationsByUserId(userId);
-        applyFilter();
+        TcpClient.sendRequest("NOTIFICATION_LIST", null, new TcpClient.ResponseCallback() {
+            @Override public void onSuccess(org.json.JSONObject response) {
+                if (isFinishing()) return;
+                org.json.JSONArray rows = response.optJSONArray("data");
+                allList.clear();
+                for (int i = 0; rows != null && i < rows.length(); i++) {
+                    org.json.JSONObject row = rows.optJSONObject(i);
+                    allList.add(new NotificationItem(row.optInt("id"), row.optInt("accountId"), row.optString("title"),
+                            row.optString("content"), row.optString("type"), row.optBoolean("isRead"), row.optString("createdAt")));
+                }
+                applyFilter();
+            }
+            @Override public void onError(String message) {
+                Toast.makeText(NotificationActivity.this, message, Toast.LENGTH_LONG).show();
+            }
+        });
+    }
+
+    private void markRead(int id) {
+        org.json.JSONObject data = new org.json.JSONObject();
+        try {
+            data.put("notificationId", id);
+        } catch (org.json.JSONException e) {
+            return;
+        }
+        TcpClient.sendRequest("NOTIFICATION_MARK_READ", data, new TcpClient.ResponseCallback() {
+            @Override public void onSuccess(org.json.JSONObject response) { loadNotifications(); }
+            @Override public void onError(String message) {
+                Toast.makeText(NotificationActivity.this, message, Toast.LENGTH_LONG).show();
+            }
+        });
     }
 
     private void applyFilter() {
@@ -132,11 +153,7 @@ public class NotificationActivity extends AppCompatActivity {
             rvNotifications.setVisibility(View.VISIBLE);
 
             adapter = new NotificationAdapter(this, displayList, item -> {
-                if (!item.isRead()) {
-                    notificationDao.markAsRead(item.getId());
-                    item.setRead(true);
-                    adapter.notifyDataSetChanged();
-                }
+                if (!item.isRead()) markRead(item.getId());
 
                 new AlertDialog.Builder(this)
                         .setTitle(item.getTitle())

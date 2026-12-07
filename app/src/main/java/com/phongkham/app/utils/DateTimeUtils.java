@@ -3,7 +3,6 @@ package com.phongkham.app.utils;
 import java.text.DecimalFormat;
 import java.text.SimpleDateFormat;
 import java.util.Calendar;
-import java.util.Date;
 import java.util.Locale;
 
 public class DateTimeUtils {
@@ -26,12 +25,18 @@ public class DateTimeUtils {
     public static String getStatusVietnamese(String status) {
         if (status == null) return "Chờ khám";
         switch (status) {
-            case "PENDING": return "Chờ khám";
-            case "CONFIRMED": return "Đã tiếp nhận";
-            case "EXAMINING": return "Đang khám";
+            case "PENDING":
+            case "BOOKED": return "Đã đặt lịch";
+            case "CONFIRMED":
+            case "WAITING":
+            case "ARRIVED": return "Đã tiếp nhận";
+            case "EXAMINING":
+            case "IN_PROGRESS": return "Đang khám";
             case "COMPLETED": return "Đã khám xong";
             case "CANCELLED": return "Đã hủy";
-            case "NOSHOW": return "Vắng mặt";
+            case "NOSHOW":
+            case "NO_SHOW": return "Vắng mặt";
+            case "REFERRED": return "Đã chuyển viện";
             default: return status;
         }
     }
